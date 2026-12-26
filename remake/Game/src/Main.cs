@@ -15,13 +15,18 @@ public partial class Main : Node
     public override void _Ready()
     {
         foreach (var a in OS.GetCmdlineUserArgs()) { var p = a.TrimStart('-').Split('=', 2); args[p[0]] = p.Length > 1 ? p[1] : ""; }
-        Settings.Load(); if (args.TryGetValue("name", out var nm)) Settings.Name = nm; Settings.Apply(GetViewport()); Assets.Init(); AddChild(new Audio()); AddChild(new Icons());
+        Settings.Load(); if (args.TryGetValue("name", out var nm)) Settings.Name = nm; Settings.Apply(GetViewport()); Assets.Init(); AddChild(new Audio()); AddChild(new Icons()); BugReports.Connect(this);
         if (args.Count > 0 && AutoRun.Wanted(args)) { AddChild(new AutoRun { M = this, Args = args }); return; }
         ShowMenus();
+        // Open a save or the game.sav from a bug report: --load=path [--slot=0]
+        if (args.TryGetValue("load", out var save) && Load(save, args.TryGetValue("slot", out var sl) && int.TryParse(sl, out int slot) ? slot : -1) is { } bad) menus.Notice(bad, menus.Title);
     }
+    /// <summary>The lobby or match we are in, if any.</summary>
+    public Session Current;
     public Menus ShowMenus(string notice = null)
     {
         if (game != null) { game.QueueFree(); game = null; }
+        Current = null;
         if (demo == null)
         {
             var c = new GameConfig { Seed = (int)(GD.Randi() % 9999) + 1, MapSize = 80, Mode = GameMode.KingOfTheHill }; var t = Enumerable.Range(0, 5).OrderBy(_ => GD.Randi()).ToArray(); for (int i = 0; i < 2; i++) c.Slots.Add(new Slot { Tribe = (Tribe)t[i], Team = i, Ai = true });
@@ -38,14 +43,14 @@ public partial class Main : Node
     public GameScreen StartGame(Session s)
     {
         if (demo != null) { demo.QueueFree(); demo = null; } menus?.QueueFree(); menus = null; if (game != null) { RemoveChild(game); game.QueueFree(); }
-        game = new GameScreen { M = this, Session = s }; AddChild(game); return game;
+        Current = s; game = new GameScreen { M = this, Session = s }; AddChild(game); return game;
     }
-    public string Load(string path)
+    public string Load(string path, int slot = -1)
     {
         try
         {
-            var h = Wire.UnpackHistory(File.ReadAllBytes(path)); int me = 0; var parts = Path.GetFileNameWithoutExtension(path).Split('@'); if (parts.Length > 1) int.TryParse(parts[1], out me); me = Math.Clamp(me, 0, h.Config.Slots.Count - 1);
-            var host = new HostSession(null, Settings.Name, Tribe.Goats); host.StartFrom(h); host.MySlot = me; StartGame(host);
+            var h = Wire.UnpackHistory(File.ReadAllBytes(path)); int me = 0; var parts = Path.GetFileNameWithoutExtension(path).Split('@'); if (parts.Length > 1) int.TryParse(parts[1], out me); if (slot >= 0) me = slot; me = Math.Clamp(me, 0, h.Config.Slots.Count - 1);
+            var host = new HostSession(null, Settings.Name, Tribe.Goats); host.StartFrom(h); host.MySlot = me; StartGame(host); GD.Print($"Opened a saved game: {h.Config.Mode}, seed {h.Config.Seed}, slot {me}, tick {h.Tick}");
             for (int i = 0; i < h.Config.Slots.Count; i++) if (i != me && !h.Config.Slots[i].Ai) host.CoverSlot(i); return null;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return "That save could not be loaded. " + e.Message; }
@@ -57,7 +62,7 @@ public partial class GameScreen : Node
 {
     public Main M; public Session Session; public World World; public Hud Hud; public Controls Controls; public readonly List<(Vector3 p, Color c, float t)> Pings = new(); public bool Automated;
     Control overlay; Label banner; bool ended; TurnPlayer shown;
-    public bool Blocked => overlay != null || Hud.Typing || Session.Player.Buffered > 100;
+    public bool Blocked => overlay != null || Hud.Typing || BugReports.IsOpen || Session.Player.Buffered > 100;
     public override void _Ready()
     {
         Session.OnLobby = null; Session.OnStart = Rebuild; Session.OnChat = (w, t) => Hud?.Say(w == "" ? t : $"{w}: {t}", w == "" ? Ui.Dim : Ui.Ink, 9); Build();
@@ -126,7 +131,7 @@ public partial class AutoRun : Node
             default:
                 {
                     int n = int.Parse(Arg("players", "2")); var c = new GameConfig { Seed = int.Parse(Arg("seed", "7")), MapSize = int.Parse(Arg("size", "80")), Mode = mode }; for (int i = 0; i < n; i++) c.Slots.Add(new Slot { Name = i == 0 ? Settings.Name : "Rival " + i, Tribe = i == 0 ? tribe : i == 1 && Args.ContainsKey("foe") ? Enum.Parse<Tribe>(Args["foe"], true) : (Tribe)(((int)tribe + i) % 5), Team = i, Ai = i > 0 || ticks > 0 });
-                    var host = new HostSession(null, Settings.Name, tribe); host.StartFrom(new History { Config = c, Tick = ticks }); while (host.Player.Buffered > 0) host.Player.StepOne(); g = M.StartGame(host); g.Automated = true; if (scene == "battle") Battle(g.World.S); if (scene == "end") { var foe = g.World.S.Buildings.First(b => b.Owner == 1 && b.Kind == BuildingKind.HQ); g.World.S.Apply(new Command { Kind = CmdKind.Resign, Player = 1 }); } if (scene == "out") host.Issue(new Command { Kind = CmdKind.Resign }); if (scene == "pause") g.ToggleMenu(); if (scene == "input") { AddChild(new InputCheck { M = M, G = g }); SetProcess(false); return; } Focus(); break;
+                    var host = new HostSession(null, Settings.Name, tribe); host.StartFrom(new History { Config = c, Tick = ticks }); while (host.Player.Buffered > 0) host.Player.StepOne(); g = M.StartGame(host); g.Automated = true; if (scene == "battle") Battle(g.World.S); if (scene == "end") { var foe = g.World.S.Buildings.First(b => b.Owner == 1 && b.Kind == BuildingKind.HQ); g.World.S.Apply(new Command { Kind = CmdKind.Resign, Player = 1 }); } if (scene == "out") host.Issue(new Command { Kind = CmdKind.Resign }); if (scene == "pause") g.ToggleMenu(); if (scene == "input") { AddChild(new InputCheck { M = M, G = g, Shot = Args.GetValueOrDefault("shot"), Live = Args.ContainsKey("live") }); SetProcess(false); return; } Focus(); break;
                 }
         }
     }
@@ -147,10 +152,10 @@ public partial class AutoRun : Node
         if (t < At || shots > 0) return; shots++;
         if (Args.TryGetValue("shot", out var path)) { var im = GetViewport().GetTexture().GetImage(); im.SavePng(path); }
         if (g != null) GD.Print($"AUTORUN fps {frames / t:0} worst frame {worst * 1000:0}ms units {g.World.S.Units.Count} tick {g.World.S.Tick} draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} tris {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}");
-        if (s != null) { var sim = s.Player?.Sim; var h = s.Player?.History; GD.Print(sim == null ? $"AUTORUN FAIL not started: {s.Error}" : $"AUTORUN {scene} tick {sim.Tick} units {sim.Units.Count} commands {h.Turns.Sum(x => x.cmds.Count)} chat [{string.Join(" | ", chat)}] at800 {sum800:x8} slot {s.MySlot} token {(s as ClientSession)?.Token} ai {(s.MySlot >= 0 && s.Player != null ? (sim.Players[s.MySlot].Ai != null).ToString() : "-")} error {s.Error}"); s.Close(); }
+        if (s != null) { var sim = s.Player?.Sim; var h = s.Player?.History; GD.Print(sim == null ? $"AUTORUN FAIL not started: {s.Error}" : $"AUTORUN {scene} tick {sim.Tick} units {sim.Units.Count} commands {h.Turns.Sum(x => x.cmds.Count)} chat [{string.Join(" | ", chat)}] at800 {sum800:x8} slot {s.MySlot} token {(s as ClientSession)?.Token} ai {(s.MySlot >= 0 && s.Player != null ? (sim.Players[s.MySlot].Ai != null).ToString() : "-")} error {s.Error}" + (bugTick < 0 ? "" : $" bug window open {BugReports.IsOpen} since tick {bugTick}, tree paused {GetTree().Paused}")); s.Close(); }
         GetTree().Quit();
     }
-    readonly List<string> chat = new(); uint sum800; bool readied, started; double issue;
+    readonly List<string> chat = new(); uint sum800; bool readied, started; double issue; int bugTick = -1;
     void Net(double dt)
     {
         s.OnChat ??= (w, x) => chat.Add(x); if (g == null) s.Update(dt);
@@ -158,6 +163,7 @@ public partial class AutoRun : Node
         if (s is ClientSession c && c.Welcomed && !readied && c.Lobby.Slots.Count > 1) { readied = true; c.SetMySlot(c.Lobby.Slots[c.MySlot].Tribe, 1, true); }
         if (!s.Started) return; if (!started) { started = true; if (DisplayServer.GetName() != "headless") { g = M.StartGame(s); g.Automated = true; } }
         var sim = s.Player.Sim; if (sim.Tick >= 800 && sum800 == 0) sum800 = SumAt(800);
+        if (Args.ContainsKey("bug") && sim.Tick > 300 && !BugReports.IsOpen && s.MySlot == 0) { BugReports.Reporter.Call("open"); bugTick = sim.Tick; }
         if ((issue -= dt) > 0) return; issue = .4; var hq = sim.Buildings.FirstOrDefault(b => b.Owner == s.MySlot && b.Kind == BuildingKind.HQ); if (hq == null) return; s.Issue(new Command { Kind = CmdKind.Train, Target = hq.Id, Param = 0 }); s.Issue(new Command { Kind = CmdKind.AttackMove, X = (int)(GD.Randi() % 80000), Y = (int)(GD.Randi() % 80000), Units = sim.Units.Where(u => u.Owner == s.MySlot).Take(2).Select(u => u.Id).ToArray() });
     }
     uint SumAt(int tick) { var h = s.Player.History; var cut = new History { Config = h.Config, Tick = tick }; foreach (var (k, l) in h.Turns) if (k <= tick) cut.Turns.Add((k, l)); var p = new TurnPlayer(cut); while (p.Buffered > 0) p.StepOne(); return p.Sim.Checksum(); }

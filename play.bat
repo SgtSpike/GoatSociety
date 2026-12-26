@@ -2,10 +2,13 @@
 rem Starts Goat Society 3D (the Godot remake). Builds it first if needed.
 rem   play.bat           play
 rem   play.bat rebuild   build again after changing the code or art, then play
+rem   play.bat --load="C:\path\to\game.sav" --slot=0   open the game attached to a bug report
 setlocal
 set "ROOT=%~dp0remake"
 set "EXE=%ROOT%\build\GoatSociety.exe"
 
+set "ARGS=%*"
+if /i "%~1"=="rebuild" set "ARGS="
 if /i "%~1"=="rebuild" goto build
 if exist "%EXE%" goto play
 
@@ -24,9 +27,14 @@ start "" /wait /b "%GODOT%" --headless --path "%ROOT%\Game" --import >"%LOG%" 2>
 start "" /wait /b "%GODOT%" --headless --path "%ROOT%\Game" --export-release Windows "%EXE%" >>"%LOG%" 2>&1
 if not exist "%EXE%" goto failed
 if not exist "%ROOT%\build\data_GoatSociety_windows_x86_64\GoatSociety.dll" goto failed
+rem Bug reports say which commit the game was built from.
+if exist "%ROOT%\build\version.txt" del "%ROOT%\build\version.txt"
+set "EXTRA="
+git -C "%ROOT%" diff --quiet HEAD 2>nul || set "EXTRA= (plus uncommitted changes)"
+git -C "%ROOT%" log -1 --format="Commit: %%h %%s%EXTRA%" >"%ROOT%\build\version.txt" 2>nul
 
 :play
-start "" "%EXE%"
+start "" "%EXE%" -- %ARGS%
 exit /b 0
 
 :nogodot

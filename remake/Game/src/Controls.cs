@@ -184,7 +184,7 @@ public partial class Controls : Control
             case Key.Space: if (LastAlert != Vector3.Zero) W.Cam.JumpTo(LastAlert); else Center(); break;
             case Key.Home: case Key.Backspace: GoHome(); break;
             case Key.F1: case Key.Period: NextIdle(); break;
-            case Key.F2: SelectArmy(); break;
+            case Key.F3: SelectArmy(); break;
             case Key.F5: G.Save("quicksave"); break;
             case Key.Enter: case Key.KpEnter: G.Hud.OpenChat(); break;
             case Key.Delete:

@@ -24,6 +24,7 @@ public partial class Menus : Control
 
     public void Title()
     {
+        M.Current = null;
         var root = new Control { MouseFilter = MouseFilterEnum.Ignore }; root.Fill(); var v = root.Add(Ui.V(12)); v.Pin(0, .5f, 90, 0); v.CustomMinimumSize = new Vector2(340, 0);
         v.Add(Ui.Outlined(Ui.Text("GOAT SOCIETY", 74, Ui.Gold), 16)); v.Add(Ui.Outlined(Ui.Text("Lead your herd to victory", 22, Ui.Ink), 8)); v.Add(new Control { CustomMinimumSize = new Vector2(0, 18) });
         void B(string s, Action a) { var b = v.Add(Ui.Btn(s, a, 340, 23)); b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; b.CustomMinimumSize = new Vector2(340, 52); }
@@ -35,6 +36,7 @@ public partial class Menus : Control
 
     new void Multiplayer()
     {
+        M.Current = null;
         var (root, v) = Page("Multiplayer", 640, Title); var nr = v.Add(Ui.H()); nr.Add(Ui.Text("Your name")); var name = nr.Add(new LineEdit { Text = Settings.Name, MaxLength = 20, SizeFlagsHorizontal = SizeFlags.ExpandFill }); name.TextChanged += s => Settings.Name = s.Trim() == "" ? "Goatherd" : s.Trim();
         v.Add(Ui.Btn("Host a game", () => { Settings.Save(); var t = EnetTransport.Host(EnetTransport.Port, out string err); if (t == null) Notice(err, Multiplayer); else Lobby(NewHost(t)); }, 0, 21));
         v.Add(new HSeparator()); v.Add(Ui.Text("Games on your network", 19, Ui.Gold)); var list = v.Add(Ui.V(6)); list.CustomMinimumSize = new Vector2(0, 120); list.Add(Ui.Text("Looking…", 16, Ui.Dim));
@@ -47,7 +49,7 @@ public partial class Menus : Control
     {
         Settings.LastIp = address.Trim(); Settings.Save(); var t = EnetTransport.Join(address, out string err); if (t == null) { Notice(err, Multiplayer); return; }
         var c = new ClientSession(t, Settings.Name, (Tribe)Settings.Tribe, Settings.RejoinIp == Settings.LastIp ? Settings.RejoinToken : 0); var (root, v) = Page("Joining " + Settings.LastIp, 460, () => { c.Close(); Multiplayer(); }); v.Add(Ui.Text("Knocking on the barn door…", 18, Ui.Dim));
-        c.OnStart = () => M.StartGame(c);
+        M.Current = c; c.OnStart = () => M.StartGame(c);
         Show(root, d => { c.Update(d); if (c.Error != null) { c.Close(); Notice(c.Error, Multiplayer); } else if (c.Welcomed && c.Lobby.Slots.Count > 0 && !c.Started) { Settings.RejoinToken = c.Token; Settings.RejoinIp = Settings.LastIp; Settings.Save(); Lobby(c); } });
     }
     public void Notice(string text, Action then) { var (root, v) = Page("Hold your horses", 520, null); v.Add(Ui.Wrap(text, 480, 19)); v.Add(Ui.Btn("OK", then)); Show(root); }
@@ -59,7 +61,7 @@ public partial class Menus : Control
 
     public void Lobby(Session s)
     {
-        var host = s as HostSession; bool solo = host is { Offline: true };
+        M.Current = s; var host = s as HostSession; bool solo = host is { Offline: true };
         var (root, v) = Page(solo ? "Play against AI" : host != null ? "Your lobby" : $"{s.Lobby.Slots[0].Name}'s lobby", 1040, () => { s.Close(); if (solo) Title(); else Multiplayer(); });
         var opts = v.Add(Ui.H(12)); var modeText = v.Add(Ui.Wrap("", 1000, 16, Ui.Dim)); v.Add(new HSeparator()); var slots = v.Add(Ui.V(6)); var add = v.Add(Ui.H()); v.Add(new HSeparator()); var trait = v.Add(Ui.Wrap("", 1000, 16)); VBoxContainer log = null; if (!solo) { log = v.Add(Ui.V(1)); log.CustomMinimumSize = new Vector2(0, 96); var line = v.Add(new LineEdit { PlaceholderText = "Chat", MaxLength = 200 }); line.TextSubmitted += t => { if (t.Trim() != "") s.Chat(t); line.Text = ""; }; }
         var bottom = v.Add(Ui.H(12)); var why = bottom.Add(Ui.Text("", 16, Ui.Bad)); why.SizeFlagsHorizontal = SizeFlags.ExpandFill; Button go;

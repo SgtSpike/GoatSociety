@@ -40,7 +40,8 @@ Every tribe has its own worker, melee, ranged, heavy (with an activated ability)
 | W | Heavy unit's ability |
 | Shift | Queue orders, keep placing, or train five |
 | Ctrl+0–9, then 0–9 | Set and recall groups (twice to jump there) |
-| F1 / F2 | Next idle worker / whole army |
+| F1 / F3 | Next idle worker / whole army |
+| F2 | Report a bug |
 | Space / Home | Last alert / Town Hall |
 | Arrows, screen edge, middle-drag | Move camera |
 | Wheel / Ctrl+wheel | Zoom / rotate |
@@ -58,6 +59,12 @@ One player hosts; others pick the game from the LAN list or type the host's addr
 - As in any lockstep game, a modified client could reveal the map to itself.
 
 Steam is not included yet. `Sim/Net.cs` talks to the network only through `ITransport` (send, poll, kick, close); `Game/src/Enet.cs` is the current implementation and a Steam one would sit beside it.
+
+## Bug reports
+
+F2 anywhere opens a window with a screenshot to draw on. Reports go to `S:/0 Game Design/Goat Society/Bug reports`, or the studio's online inbox from elsewhere. The game pauses only in offline play, so reporting never stalls a network match.
+
+Reports from a match include `game.sav`, its whole command history. To stand at the moment it was sent: `play.bat --load="C:\path\to\game.sav" --slot=0` (the slot is in the report). It needs a build with the same rules version. The module in `Game/addons/bug_reporter` is a copy, so change it in the bug-reporter project and run its `install.ps1` again; what this game adds is in `Game/src/BugReports.cs`.
 
 ## Layout
 
