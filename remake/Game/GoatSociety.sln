@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoatSociety", "GoatSociety.csproj", "{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GoatSociety.Sim", "..\Sim\GoatSociety.Sim.csproj", "{9951343A-2FD6-478B-8496-7719D84B7001}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{879DD8F4-2BD8-4003-84CB-0A3B7BA6EBD3}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{9951343A-2FD6-478B-8496-7719D84B7001}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

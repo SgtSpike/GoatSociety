@@ -1,0 +1,4 @@
+bin/
+obj/
+__pycache__/
+*.sln.DotSettings.user
